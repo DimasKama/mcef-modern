@@ -16,7 +16,12 @@ import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix3x2f;
 
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+
 public class MCEFTestModScreen extends Screen {
+
+    private static final String URL = "https://youtu.be/dQw4w9WgXcQ";
 
     private final Screen parent;
     private MCEFBrowser browser;
@@ -29,17 +34,38 @@ public class MCEFTestModScreen extends Screen {
     @Override
     protected void init() {
         if (browser == null) {
-            browser = MCEFApi.getInstance().createBrowser(
-                    "https://youtu.be/dQw4w9WgXcQ",
-                    false
-            );
+            tryCreateBrowser();
+        } else {
+            browser.resize(width, height);
+            browser.setFocus(true);
         }
-        browser.resize(width, height);
-        browser.setFocus(true);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (browser == null) {
+            tryCreateBrowser();
+        }
+    }
+
+    // Don't block the render thread while MCEF is downloading/initializing:
+    // the game would freeze, and on macOS CEF initialization needs this thread
+    private void tryCreateBrowser() {
+        CompletableFuture<MCEFApi> future = MCEFApi.getInstanceFuture();
+        if (future.isDone() && !future.isCompletedExceptionally()) {
+            browser = future.join().createBrowser(URL, false);
+            browser.resize(width, height);
+            browser.setFocus(true);
+        }
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        if (browser == null) {
+            guiGraphics.centeredText(font, getInitializationStatus(), width / 2, height / 2 - 4, 0xFFFFFFFF);
+            return;
+        }
         GpuTextureView gpuTextureView = browser.getTextureView();
         if (gpuTextureView != null) {
             guiGraphics.guiRenderState.addGuiElement(new BlitRenderState(
@@ -61,6 +87,18 @@ public class MCEFTestModScreen extends Screen {
         guiGraphics.requestCursor(browser.getCursorType());
     }
 
+    private static String getInitializationStatus() {
+        MCEFApi.Initialization initialization = MCEFApi.initialize();
+        if (initialization.getFuture().isCompletedExceptionally()) {
+            return "MCEF failed to initialize, see the log";
+        }
+        float percentage = initialization.getPercentage();
+        String stage = initialization.getStage().name();
+        return percentage >= 0.0F
+                ? String.format(Locale.ROOT, "MCEF: %s %.0f%%", stage, percentage)
+                : "MCEF: " + stage;
+    }
+
     @Override
     public void onClose() {
         minecraft.gui.setScreen(parent);
@@ -76,43 +114,57 @@ public class MCEFTestModScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        browser.onMouseClicked(event, doubled);
+        if (browser != null) {
+            browser.onMouseClicked(event, doubled);
+        }
         return super.mouseClicked(event, doubled);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        browser.onMouseReleased(event);
+        if (browser != null) {
+            browser.onMouseReleased(event);
+        }
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        browser.onMouseScrolled((int) mouseX, (int) mouseY, verticalAmount);
+        if (browser != null) {
+            browser.onMouseScrolled((int) mouseX, (int) mouseY, verticalAmount);
+        }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        browser.onMouseMoved((int) x, (int) y);
+        if (browser != null) {
+            browser.onMouseMoved((int) x, (int) y);
+        }
         super.mouseMoved(x, y);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        browser.onKeyPressed(event);
+        if (browser != null) {
+            browser.onKeyPressed(event);
+        }
         return super.keyPressed(event);
     }
 
     @Override
     public boolean keyReleased(KeyEvent event) {
-        browser.onKeyReleased(event);
+        if (browser != null) {
+            browser.onKeyReleased(event);
+        }
         return super.keyReleased(event);
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        browser.onCharTyped(event);
+        if (browser != null) {
+            browser.onCharTyped(event);
+        }
         return super.charTyped(event);
     }
 

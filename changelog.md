@@ -1,2 +1,1 @@
-- Update to MC 26.3
-- Support Vulkan graphics API
+- Fix game freeze on macOS when MCEFApi#getInstance is called on the render thread before initialization completes

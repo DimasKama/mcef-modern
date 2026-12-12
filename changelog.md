@@ -1,1 +1,2 @@
 - Update to MC 26.4
+- Fix game freeze on macOS when MCEFApi#getInstance is called on the render thread before initialization completes

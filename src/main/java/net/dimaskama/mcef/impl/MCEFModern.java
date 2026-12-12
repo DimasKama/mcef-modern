@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.util.concurrent.CompletionException;
 
 public class MCEFModern implements ClientModInitializer {
 
@@ -26,7 +27,13 @@ public class MCEFModern implements ClientModInitializer {
     private static void onClientStopping(Minecraft mc) {
         MCEFApi.Initialization initialization = MCEFApiImpl.getInitialization();
         if (initialization != null && initialization.getStage() != MCEFApi.Initialization.Stage.DOWNLOADING) {
-            ((MCEFApiImpl) initialization.getFuture().join()).close();
+            MCEFApi api;
+            try {
+                api = MainThreadAwareWaiter.join(initialization.getFuture());
+            } catch (CompletionException e) {
+                return; // Initialization failed, already logged
+            }
+            ((MCEFApiImpl) api).close();
         }
     }
 

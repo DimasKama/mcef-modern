@@ -1,6 +1,7 @@
 package net.dimaskama.mcef.api;
 
 import net.dimaskama.mcef.impl.MCEFApiImpl;
+import net.dimaskama.mcef.impl.MainThreadAwareWaiter;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -50,6 +51,8 @@ public interface MCEFApi {
      * Returns the {@link MCEFApi} instance once initialization is complete.
      * <p>
      * This method blocks the calling thread until initialization finishes.
+     * On macOS, when called from the main (render) thread, the native main run loop
+     * keeps being processed while waiting, as CEF initialization requires it.
      * <p>
      * If you prefer to avoid blocking, use {@link #getInstanceFuture()} instead.
      *
@@ -57,7 +60,7 @@ public interface MCEFApi {
      * @throws java.util.concurrent.CompletionException if initialization fails
      */
     static MCEFApi getInstance() {
-        return getInstanceFuture().join();
+        return MainThreadAwareWaiter.join(getInstanceFuture());
     }
 
     /**
